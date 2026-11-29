@@ -32,7 +32,7 @@ lbsp build-load-run --bsp nucleo-f207 --until 'hello-world done' --timeout 60
 | Reset | `NVIC_SystemReset()` |
 | Cycle timer (contract 1.1) | TIM5, one tick per CPU cycle at this clock configuration (APB1 undivided). Its interrupt enters the application's handler straight from a RAM copy of the vector table; SysTick is held off while it runs. PA0 (TIM5 channel 1) is high while it runs, a trigger for an oscilloscope. cm-trace traces with it. |
 | `app_tick` | from `SysTick_Handler`, every millisecond |
-| `app_on_fault` | from the HardFault, MemManage, BusFault and UsageFault handlers (`pc` is 0) |
+| `app_on_fault` | from the HardFault, MemManage, BusFault and UsageFault handlers, `pc` the address of the faulting instruction (the PC the core stacked) |
 | `app_on_exit` | default does nothing: `main()` then parks the CPU |
 | Flash/NVM | not yet |
 
@@ -71,9 +71,10 @@ leave `lbsp load` and `lbsp run` alone during a debug session.
 
 The board support is an STM32CubeMX project (`nucleo-f207.ioc`), taken from
 [cm-trace-stm32f207](https://github.com/sebastien-riou/cm-trace-stm32f207) and kept regeneration-safe:
-lean-bsp code is only in `USER CODE` sections of the generated files (the glue in `main()`,
-`app_tick` and `app_on_fault` in `stm32f2xx_it.c`) and in files CubeMX does not generate. The project
-still configures TIM5 as cm-trace did; nothing starts it.
+lean-bsp code is only in `USER CODE` sections of the generated files (the glue in `main()` and
+`app_tick` in `stm32f2xx_it.c`) and in files CubeMX does not generate. The four fault handlers are
+`src/bsp_nucleo_f207.c`'s ("Generate IRQ handler" unticked in the `.ioc`): a handler in C cannot
+find the frame the core stacked. The project still configures TIM5 as cm-trace did; nothing starts it.
 
 - `Core/`, `Drivers/`, `startup_stm32f207xx.s`: the vendor-generated bring-up (HAL and CMSIS; device
   headers for this part only).

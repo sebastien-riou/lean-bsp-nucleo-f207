@@ -34,6 +34,28 @@ __attribute__((weak)) void app_on_fault(uint32_t reason, uintptr_t pc) {
 
 __attribute__((weak)) void app_on_exit(int code) { (void)code; }  /* main() then parks the CPU */
 
+/* ---- faults ----
+ * HardFault, MemManage, BusFault and UsageFault are this file's, not CubeMX's ("Generate IRQ
+ * handler" unticked for them in nucleo-f207.ioc): a handler in C cannot find the frame the core stacked,
+ * so each enters here first. The frame is on the main or the process stack, as bit 2 of
+ * EXC_RETURN (lr) says, and its word 6 is the address of the faulting instruction (of a later one
+ * for an imprecise bus fault). The NMI stays CubeMX's. */
+
+void __attribute__((used, noreturn)) bsp_fault_stacked(const uint32_t *frame) {
+    app_on_fault(APP_FAULT_HARD, frame[6]);
+    for (;;) {
+    }
+}
+
+#define BSP_FAULT_ENTRY(handler)                                                              \
+    void __attribute__((naked)) handler(void) {                                               \
+        __asm volatile("tst lr, #4\n\tite eq\n\tmrseq r0, msp\n\tmrsne r0, psp\n\tb bsp_fault_stacked\n"); \
+    }
+BSP_FAULT_ENTRY(HardFault_Handler)
+BSP_FAULT_ENTRY(MemManage_Handler)
+BSP_FAULT_ENTRY(BusFault_Handler)
+BSP_FAULT_ENTRY(UsageFault_Handler)
+
 void bsp_init(void) {
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;  /* the cycle counter */
     DWT->CYCCNT = 0;
